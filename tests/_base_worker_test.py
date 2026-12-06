@@ -4,7 +4,7 @@ from unittest import TestCase, main
 from unittest.mock import MagicMock, Mock
 
 from config.config import Result, Status, Task
-from core.workers.base_worker import BaseWorker
+from core.workers.base_workers.base_worker import BaseWorker
 
 NAME_FUNC = 'put_back'
 

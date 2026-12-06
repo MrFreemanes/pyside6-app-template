@@ -2,7 +2,7 @@ import time
 from functools import lru_cache
 
 from config.config import Status
-from core.workers.base_worker import BaseWorker
+from core.workers.base_workers.base_worker import BaseWorker
 
 
 class Worker(BaseWorker):
