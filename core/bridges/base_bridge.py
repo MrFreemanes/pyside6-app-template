@@ -44,6 +44,11 @@ class BaseBridge(QObject):
         self._timer.timeout.connect(self._check_result)
         self._timer.start(self._interval)
 
+    @abstractmethod
+    def handle_result(self, result: Result) -> None:
+        """Передача сигнала при получении результата."""
+        pass
+
     def send_task(self, *, task_name: str, params: Any, task_type: TaskType = None,
                   done_handler: Callable = None, progress_handler: Callable = None,
                   finally_handler: Callable = None) -> bool:
@@ -96,8 +101,3 @@ class BaseBridge(QObject):
         except Exception as e:
             self.logger.exception('Ошибка при получении результата из \"result_q\": %s', e)
             self.error_signal.emit(f'Ошибка при получении результата')
-
-    @abstractmethod
-    def handle_result(self, result: Result) -> None:
-        """Передача сигнала при получении результата."""
-        pass

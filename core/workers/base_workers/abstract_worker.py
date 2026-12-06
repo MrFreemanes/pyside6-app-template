@@ -9,6 +9,12 @@ from logs.logger_cfg import cfg
 
 
 class AbstractWorker(ABC):
+    """
+    Абстрактный класс предназначенный для создания типов воркеров таких, как: async, base и др.
+    Наследник требует реализации 3-х методов: run, send_result, _distributor
+    и при необходимости создания новых атрибутов класса - setup.
+    """
+
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         cls._task_map: dict[str, Callable] = {}  # {"название задачи": выполняемая функция}
@@ -38,20 +44,25 @@ class AbstractWorker(ABC):
 
     @abstractmethod
     def run(self) -> None:
+        """Создание через: while not self.stop_event.is_set() или подобное."""
         pass
 
     @abstractmethod
     def send_result(self, result: Any, status: Status, progress: int | None = None,
                     *, text_error: str | None = None) -> None:
+        """Должен отправлять результат в очередь self.result_q."""
         pass
 
     @abstractmethod
     def _distributor(self, item: Task) -> None:
+        """
+        Должен автоматически вызывать метод по имени в классе наследнике,
+        если он был добавлен через register_task('имя задачи')
+        """
         pass
 
-    @abstractmethod
     def setup(self) -> None:
-        """Метод для обозначения новых переменных."""
+        """Метод для обозначения новых атрибутов класса."""
         pass
 
     @classmethod

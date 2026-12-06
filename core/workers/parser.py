@@ -6,6 +6,10 @@ from core.workers.base_workers.async_worker import BaseAsyncWorker
 
 
 class Parser(BaseAsyncWorker):
+    """
+    Пример реализации класса BaseAsyncWorker.
+    Все методы обернутые в @BaseAsyncWorker.register_task('имя задачи') должны быть async def method.
+    """
     @BaseAsyncWorker.register_task('parser_1')
     async def pars_1(self, item: Task) -> None:
         await asyncio.sleep(4)

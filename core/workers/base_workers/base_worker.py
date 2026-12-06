@@ -17,9 +17,6 @@ class BaseWorker(AbstractWorker, ABC):
     worker.stop()
     """
 
-    def setup(self) -> None:
-        pass
-
     def run(self) -> None:
         """
         Основной цикл worker-процесса. Забирает задачи проверяя их тип.
