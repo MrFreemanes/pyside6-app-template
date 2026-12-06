@@ -14,10 +14,10 @@ from config.config import Result, Status, TaskType
 
 class BaseWindow(QMainWindow):
     """
-    Базовый класс для всех главных окон приложения.
+    Базовый класс окна приложения.
     Обеспечивает:
       - автоматическое подключение логгера
-      - автоматический вызов методов отправленных через self.run_task(...)
+      - автоматический вызов методов для обратной связи отправленных через self.run_task(...)
       - базовую обработку ошибок через диалог
       - связку с мостом (bridges)
       - шаблон для настройки интерфейса и сигналов
@@ -38,12 +38,12 @@ class BaseWindow(QMainWindow):
 
     @abstractmethod
     def setup_ui(self) -> None:
-        """Создание и настройка UI. (реализуется в наследнике)"""
+        """Создание и настройка UI."""
         pass
 
     @abstractmethod
     def connect_widget(self) -> None:
-        """Подключение сигналов UI. (реализуется в наследнике)"""
+        """Подключение сигналов UI."""
         pass
 
     def run_task(self, task_name: str, params: Any, *,
@@ -53,7 +53,8 @@ class BaseWindow(QMainWindow):
                  progress_handler: Callable = None,
                  finally_handler: Callable = None) -> None:
         """
-        Отправляет параметры для создания задачи в Bridge. Отключает переданные виджеты.
+        Проверяет и отправляет параметры для создания задачи в Bridge. Отключает переданные виджеты,
+        при ошибке возвращает их исходное состояние.
         :param task_name: Имя метода в наследнике BaseWorker.
         :param params: Данные необходимые для работы в методе.
         :param task_type: Имя worker.
@@ -65,28 +66,53 @@ class BaseWindow(QMainWindow):
                                 Используется например при отключении кнопок
                                 для их включения после завершения работы в worker.
         """
-        self.logger.debug('Параметры в bridge отправлены')
-        ok = self.bridge.send_task(task_name=task_name, params=params, task_type=task_type, done_handler=done_handler,
-                                   progress_handler=progress_handler, finally_handler=finally_handler)
+        widget_states = []
+        if widgets_block is not None:
+            if isinstance(widgets_block, QWidget):
+                widgets = [widgets_block]
+            elif isinstance(widgets_block, Iterable) and not isinstance(widgets_block, (str, bytes, dict)):
+                widgets = list(widgets_block)
+                if not all(isinstance(w, QWidget) for w in widgets):
+                    raise ValueError(
+                        f"Все элементы widgets_block должны быть QWidget, получено: {[type(w) for w in widgets]}"
+                    )
+            else:
+                raise ValueError(
+                    f"Неверный тип widgets_block: {type(widgets_block)}, должен быть QWidget или Iterable[QWidget]"
+                )
 
-        if not ok or not widgets_block:
-            return
+            for w in widgets:
+                widget_states.append((w, w.isEnabled()))
+                w.setEnabled(False)
 
-        if isinstance(widgets_block, QWidget):
-            widgets_block = [widgets_block]
-        elif not isinstance(widgets_block, Iterable):
-            raise ValueError(
-                f"Неверный тип widgets_block: {type(widgets_block)}, должен быть QWidget или Iterable[QWidget]"
+        try:
+            self.logger.debug('Параметры в bridge отправлены')
+            ok = self.bridge.send_task(
+                task_name=task_name,
+                params=params,
+                task_type=task_type,
+                done_handler=done_handler,
+                progress_handler=progress_handler,
+                finally_handler=finally_handler,
             )
+        except Exception:
+            # Откатываем состояние UI при любой ошибке
+            for w, state in widget_states:
+                w.setEnabled(state)
+            raise
 
-        for w in widgets_block:
-            w.setEnabled(False)
+        if not ok:
+            for w, state in widget_states:
+                w.setEnabled(state)
+            return
 
     @Slot(Result)
     def _result_came(self, result: Result) -> None:
         """
-        Автоматически вызывает метод реализованный в классе наследнике
+        Автоматически вызывает метод переданный и реализованный в классе наследнике
         при получении результата в Bridge.
+        Передает Result в случаях когда статус DONE или RUN.
+        В случае FINALLY метод вызывается без передачи в него каких либо параметров.
         :param result: Результат промежуточных/окончательных вычислений.
         """
         method_name = {
@@ -95,14 +121,22 @@ class BaseWindow(QMainWindow):
             Status.FINALLY: result.finally_handler
         }.get(result.status)
 
-        if method_name:
-            try:
-                if result.status == Status.FINALLY:
-                    getattr(self, method_name)()
-                    return
-                getattr(self, method_name)(result)
-            except AttributeError:
-                self.logger.error("Нет метода %s", method_name)
+        if not method_name:
+            return
+
+        try:
+            callback = getattr(self, method_name)
+        except AttributeError:
+            self.logger.error("Нет метода %s", method_name)
+            return
+
+        try:
+            if result.status == Status.FINALLY:
+                callback()
+            else:
+                callback(result)
+        except Exception:
+            self.logger.exception("Ошибка при вызове callback с именем %s", method_name)
 
     def _dialog_error(self, message: str) -> None:
         """
