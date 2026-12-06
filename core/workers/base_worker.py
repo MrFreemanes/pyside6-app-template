@@ -71,8 +71,6 @@ class BaseWorker(ABC):
             except queue.Empty:
                 continue
 
-            if self.item is None:
-                break
             if not self._can_handle(self.item):
                 self.task_q.put(self.item)
                 time.sleep(0.01)
