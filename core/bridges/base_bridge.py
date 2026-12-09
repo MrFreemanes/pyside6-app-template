@@ -86,18 +86,20 @@ class BaseBridge(QObject):
 
     def _check_result(self) -> None:
         """Проверить очередь на наличие результата и эмитить нужный сигнал."""
-        try:
-            while True:
+        for _ in range(100):
+            try:
                 result = self._result_q.get_nowait()
-                self.logger.debug('Получены данные из \"result_q\"')
-
                 if not isinstance(result, Result):
-                    self.logger.error('Неверный тип результата: %s', type(result))
-                    raise TypeError(f'Неверный тип результата: {type(result)}, а должен быть: Result')
+                    self.logger.error(
+                        'Неверный тип результата: %s',
+                        type(result)
+                    )
+                    continue
 
                 self.handle_result(result)
-        except Empty:
-            pass
-        except Exception as e:
-            self.logger.exception('Ошибка при получении результата из \"result_q\": %s', e)
-            self.error_signal.emit(f'Ошибка при получении результата')
+            except Empty:
+                break
+            except Exception as e:
+                self.logger.exception('Ошибка при получении результата из \"result_q\": %s', e)
+                self.error_signal.emit(f'Ошибка при получении результата')
+

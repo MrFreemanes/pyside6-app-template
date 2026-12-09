@@ -70,7 +70,9 @@ class BaseWorker(AbstractWorker, ABC):
             return
 
         try:
-            handler(self)
+            res = handler(self)
+            if res is not None:
+                self.send_result(result=res, status=Status.DONE, progress=100)
         except Exception as e:
             self.send_result((), Status.ERROR, text_error='Ошибка при выполнении задачи')
             self.logger.exception('Ошибка при выполнении задачи %s, %s', item.task_name, e)
