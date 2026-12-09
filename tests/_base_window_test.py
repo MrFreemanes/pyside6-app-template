@@ -84,11 +84,12 @@ class BaseWindowTest(TestCase):
         result_came(self_mock, result_finally)
         self_mock.call_finally.assert_called_once()
 
-    def test_result_came_attribute_error(self):
+    @patch('gui.base_window.getattr')
+    def test_result_came_attribute_error(self, getattr_mock):
         result_came = BaseWindow._result_came
 
         self_mock = Mock()
-        self_mock.call_done.side_effect = AttributeError()
+        getattr_mock.side_effect = AttributeError()
 
         result_done = Result(
             result=10,
@@ -97,10 +98,7 @@ class BaseWindowTest(TestCase):
             done_handler='call_done'
         )
         result_came(self_mock, result_done)
-        self.assertEqual(
-            self_mock.logger.error.call_args[0][0],
-            'Нет метода %s'
-        )
+        self_mock.logger.error.assert_called_once_with('Нет метода %s', 'call_done')
 
     @patch('gui.base_window.QApplication.beep')
     @patch('gui.base_window.ErrorDialog')

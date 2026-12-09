@@ -6,7 +6,7 @@ from contextvars import ContextVar
 from config.config import Status, Task, Result
 from core.workers.base_workers.abstract_worker import AbstractWorker
 
-current_item: ContextVar[Task] = ContextVar('current_item') # item для каждой корутины
+current_item: ContextVar[Task] = ContextVar('current_item')  # item для каждой корутины
 
 
 class BaseAsyncWorker(AbstractWorker):
@@ -15,6 +15,7 @@ class BaseAsyncWorker(AbstractWorker):
     Методы, которые будут обернуты в @register_task('имя задачи')
     в классе наследнике должны создаваться через async def method.
     """
+
     def setup(self) -> None:
         self._send_tasks = set()
         self._active_tasks = set()
@@ -58,14 +59,13 @@ class BaseAsyncWorker(AbstractWorker):
         для того чтобы новые self.item не переобозначали item в старой корутине.
         """
         token = current_item.set(item)
-        handler = self._task_map.get(item.task_name)
-        if handler is None:
-            self.logger.error('Неизвестная задача: %s', item.task_name)
-            self.send_result((), Status.FINALLY)
-            current_item.reset(token)
-            return
-
         try:
+            handler = self._task_map.get(item.task_name)
+            if handler is None:
+                self.logger.error('Неизвестная задача: %s', item.task_name)
+                self.send_result((), Status.ERROR, text_error='Неизвестная задача')
+                return
+
             await handler(self, item)
         except Exception as e:
             self.send_result((), Status.ERROR, text_error='Ошибка при выполнении задачи')
