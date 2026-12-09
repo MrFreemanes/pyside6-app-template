@@ -34,7 +34,8 @@ Python версии 3.13
 - Связка Qt $\leftrightarrow$ Worker№1 Worker№2 и т.д. через "Bridge" (мост) и 2 очереди.
 - Логгер с авто-созданием папки в `AppData\Roaming`.
 - Поддержка от 1 до n количества процессов.
-- Базовые классы для быстрого наследования (`BaseBridge`, `BaseWindow`, `BaseWorker`, `BaseGraph`).
+- AsyncWorker асинхронный процесс для I/O нагрузок.
+- Базовые классы для быстрого наследования (`BaseBridge`, `BaseWindow`, `BaseWorker`, `BaseGraph`, `BaseAsyncWorker`).
 - Простое создание приложения по шаблону, достаточно реализовать метод с "вычислениями" в `Worker` и
   взаимодействовать с ним в
   `MainWindow` через `self.run_task(...)`.
@@ -44,7 +45,8 @@ Python версии 3.13
 ## Как создать свое приложение по шаблону
 
 1. Скопируйте шаблон.
-2. Используйте стандартный воркер `Worker` если нужен 1 Worker-процесс или создайте свой наследуя `BaseWorker`.
+2. Используйте стандартный воркер `Worker` если нужен 1 Worker-процесс или создайте свой наследуя `BaseWorker` или
+   `BaseAsyncWorker`.
 3. Создайте свое окно, наследуя `BaseWindow`, перед этим сохранив .ui файл в формате .py в gui/ui/ из QtDesigner.
 4. Если нужно, создайте свой график, наследуя `BaseGraph`, и подключите его к интерфейсу.
 5. Настройте callback для отправки задачи и выполнения действий после/во время ее выполнения:
@@ -87,27 +89,37 @@ done_handler, так и несколько.
 ```python
 # Код работает при использовании стандартного класса Worker (по умолчанию).
 from gui.base_window import BaseWindow
+from gui.untitled.ui_untitled import Ui_MainWindow
+from gui.widgets.graphs.graph import Graph
 from config.config import Result
 
 
 class MainWindow(BaseWindow):
-    ...
+    def setup_ui(self) -> None:
+        """Обозначение главных переменных."""
+        self.ui = Ui_MainWindow()
+        self.ui.setupUi(self)
+        self.setWindowTitle('Расчет чисел Фибоначчи')
+        self.graph = Graph(self.ui.group_box_T1, title='Числа Фибоначчи')
+
+    def connect_widget(self) -> None:
+        self.ui.btn_calc_T1.clicked.connect(self._run)
 
     def _click_btn_1(self):
         self.run_task('calc',
                       {'num': 100},
-                      widgets_block=[self.ui.btn_calc],
+                      widgets_block=[self.ui.btn_calc_T1],
                       done_handler=self._done_graph,
                       progress_handler=self._show_process_graph,
                       finally_handler=self._finally_run)
 
     def _done_graph(self, result: Result):
-        self.ui.progress_bar.setValue(100)
-        ...
+        self.graph.plot_final(*result.result)
+        self.ui.progress_bar_T1.setValue(100)
 
     def _show_process_graph(self, result: Result):
-        self.ui.progress_bar.setValue(result.progress)
-        ...
+        self.ui.progress_bar_T1.setValue(result.progress)
+        self.graph.plot_realtime(*result.result)
 
     def _finally_run(self) -> None:
         self.ui.btn_calc.setEnabled(True)
@@ -145,7 +157,7 @@ class MainWindow(BaseWindow):
         ...
         def _run(self):
           self.run_task(
-            'calc', 100, 
+            'Имя метода', 100, 
             task_type=TaskType.NAME_WORKER # По умолчанию = TaskType.WORKER
           )
       ```
@@ -157,39 +169,36 @@ class MainWindow(BaseWindow):
 2. Создаем метод нагрузки и подключаем его через `@BaseWorker.register_task('calc')`
    (можно несколько методов, но с разными именами в аргументе register_task(...)).
 3. Пример метода:
-   ```python
-   @BaseWorker.register_task('calc') # название которое будет в Task(...)
-   def calc(self) -> None:
-       """
-       :self.item: Task from config/config.py
-       """
-       number = self.item.num # Данные которые пришли вместе с Task
-       check_list = {1, 2}
-    
-       @lru_cache(maxsize=32)
-       def calc(num):
-           if num in (1, 2):
-               return 1
-           res = calc(num - 1) + calc(num - 2)
-           if num not in check_list:
-               # Кидаем промежуточный результат.
-               self.send_result(result=(num, res), status=Status.RUN, progress=int(num / number * 100))
-               check_list.add(num)
-               time.sleep(0.05)  # Видимость нагрузки
-           return res
-    
-       result = calc(number)
-    
-       self.logger.debug('result: %s', result)
-       # Кидаем конечный результат.
-       self.send_result(result=(number, result), status=Status.DONE, progress=100)
-   ```
+```python
+class Worker(BaseWorker):
+    @BaseWorker.register_task('calc')
+    def calc(self):
+        """
+        Пример метода с CPU нагрузкой.
+        :self.item: Task из config/config.py
+        """
+        number = self.item.params['num']
+        check_list = {1, 2}
+
+        @lru_cache(maxsize=32)
+        def calc(num):
+            if num in (1, 2):
+                return 1
+            res = calc(num - 1) + calc(num - 2)
+            if num not in check_list:
+                self.send_result(result=(num, res), status=Status.RUN, progress=int(num / number * 100))
+                check_list.add(num)
+                time.sleep(0.05)  # видимость нагрузки
+            return res
+
+        result = calc(number)
+        self.logger.debug('result: %s', result)
+        return number, result # == send_result(result=(number, result), status=Status.DONE, progress=100) 
+```
 4. Обращаемся к `self.run_task(name_task='calc')` в MainWindow по переданному в `register_task('...')` имени для вызова
    задачи.
 
 ### 4. Создание Bridge:
-
-**Не рекомендуется изменять существующую логику передачи сигналов.**
 
 1. Наследуемся от `BaseBridge` и реализуем `_handle_result()`.
 2. Распределение сигналов происходит по статусу (Satus из конфига), так же вызов методов переданных для callback
@@ -359,9 +368,23 @@ class Result:
 2. Получение: `Worker (self.send_result(...))` $\to$ `Queue` $\to$
    `Bridge` $\to$ `MainWindow (выполняются методы если их имена были переданы в Task)`
 
+### 8. Асинхронный воркер
+
+1. Все методы созданные для вызова через @BaseAsyncWorker.register_task('Имя задачи') должны быть созданы через async.
+2. Использование данного класса было сделано похожим на стандартный класс воркера. Исключением является передача item в
+   аргументах метода, а не через self.item.
+3. демонстрационный код асинхронного воркера:
+```python
+class Parser(BaseAsyncWorker):
+    @BaseAsyncWorker.register_task('parser_1')
+    async def pars_1(self, item: Task) -> None:
+        await asyncio.sleep(4)
+        self.send_result((item.params), Status.DONE) # Можно так же: return item.params
+```
+4. Будущее улучшение: возможность задавать количество асинхронно работающих корутин.
+
 ---
 
 ## Будущие улучшения
 
-- [ ] Добавить пример асинхронного воркера.
 - [ ] Возможность передавать данные из воркера-А в воркер-В

@@ -1,4 +1,4 @@
-from core.workers.base_worker import BaseWorker
+from core.workers.base_workers.base_worker import BaseWorker
 
 
 class Writer(BaseWorker):

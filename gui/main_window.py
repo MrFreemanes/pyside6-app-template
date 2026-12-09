@@ -18,9 +18,7 @@ class MainWindow(BaseWindow):
 
     # --- реализация приложения ---
     def _run(self) -> None:
-        """ПРИМЕР.
-        Отключает кнопку. Отправляет параметры в Bridge для работы.
-        """
+        """Отключает кнопку. Отправляет параметры в Bridge для работы."""
         self.run_task('calc',
                       {'num': 100},
                       widgets_block=[self.ui.btn_calc_T1],
@@ -29,7 +27,7 @@ class MainWindow(BaseWindow):
                       finally_handler=self._finally_run)
 
     def _show_process_graph(self, result: Result) -> None:
-        """ПРИМЕР.
+        """
         Подключается к сигналу который уведомляет о промежуточных результатах.
         Производит действия показывающие прогресс работы.
         :param result: Промежуточный результат вычислений.

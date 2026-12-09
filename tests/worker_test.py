@@ -24,7 +24,7 @@ class WorkerTest(TestCase):
                 finally_handler='finally_handler'
             )
         )
-        self.task_q.put(None)
+        self.worker.stop_event.is_set = MagicMock(side_effect=[False, True])
         self.worker.run()
 
         self.assertEqual(self.result_q.get(),

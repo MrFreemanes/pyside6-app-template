@@ -2,7 +2,7 @@ import time
 from functools import lru_cache
 
 from config.config import Status
-from core.workers.base_worker import BaseWorker
+from core.workers.base_workers.base_worker import BaseWorker
 
 
 class Worker(BaseWorker):
@@ -11,7 +11,7 @@ class Worker(BaseWorker):
     """
 
     @BaseWorker.register_task('calc')
-    def calc(self) -> None:
+    def calc(self):
         """
         Пример метода с CPU нагрузкой.
         :self.item: Task из config/config.py
@@ -33,4 +33,4 @@ class Worker(BaseWorker):
         result = calc(number)
 
         self.logger.debug('result: %s', result)
-        self.send_result(result=(number, result), status=Status.DONE, progress=100)
+        return number, result
