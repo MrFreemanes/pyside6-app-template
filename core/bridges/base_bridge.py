@@ -90,10 +90,8 @@ class BaseBridge(QObject):
             try:
                 result = self._result_q.get_nowait()
                 if not isinstance(result, Result):
-                    self.logger.error(
-                        'Неверный тип результата: %s',
-                        type(result)
-                    )
+                    self.logger.error('Неверный тип результата: %s', type(result))
+                    self.error_signal.emit(f'Ошибка при получении результата: неверный тип {type(result)}')
                     continue
 
                 self.handle_result(result)

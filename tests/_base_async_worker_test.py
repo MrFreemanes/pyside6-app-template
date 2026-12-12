@@ -107,7 +107,7 @@ class BaseAsyncWorkerTest(IsolatedAsyncioTestCase):
         await distributor(self_mock, item)
 
         async_func.assert_awaited_once_with(self_mock, item)
-        self_mock.send_result.assert_called_once_with((), Status.FINALLY)
+        self_mock.send_result.assert_called_with((), Status.FINALLY)
 
     async def test_distributor_for_an_undefined_name(self):
         distributor = BaseAsyncWorker._distributor

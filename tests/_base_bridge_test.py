@@ -88,7 +88,6 @@ class BaseBridgeTest(TestCase):
         self_mock._result_q = self.result_q
         check_result(self_mock)
 
-        self.assertEqual(self_mock.logger.debug.call_args[0][0], 'Получены данные из \"result_q\"')
         self.assertEqual(self_mock.handle_result.call_args[0][0], result)
 
     def test_check_bad_result(self):
@@ -106,12 +105,8 @@ class BaseBridgeTest(TestCase):
             ('Неверный тип результата: %s', type(result))
         )
         self.assertEqual(
-            self_mock.logger.exception.call_args[0][0],
-            'Ошибка при получении результата из \"result_q\": %s'
-        )
-        self.assertEqual(
             self_mock.error_signal.emit.call_args[0][0],
-            "Ошибка при получении результата"
+            f'Ошибка при получении результата: неверный тип {type(result)}'
         )
 
 

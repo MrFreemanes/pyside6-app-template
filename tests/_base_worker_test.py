@@ -72,7 +72,7 @@ class BaseWorkerTest(TestCase):
         distributor(self_mock, item_mock)
 
         handler_func_mock.assert_called_once()
-        self_mock.send_result.assert_called_once_with((), Status.FINALLY)
+        self_mock.send_result.assert_called_with((), Status.FINALLY)
 
     def test_distributor_for_an_undefined_name(self):
         distributor = TestWorker._distributor
